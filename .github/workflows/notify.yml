@@ -1,0 +1,38 @@
+name: Freebie Notifier
+
+on:
+  schedule:
+    - cron: "*/30 * * * *"   # her 30 dakikada bir (GitHub gecikebilir)
+  workflow_dispatch:          # elle de çalıştırılabilsin
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - run: pip install -r requirements.txt
+
+      # Görülen kayıtlar (seen.db) turlar arasında cache ile taşınır
+      - name: Restore seen.db
+        uses: actions/cache/restore@v4
+        with:
+          path: seen.db
+          key: seen-db-${{ github.run_id }}
+          restore-keys: seen-db-
+
+      - name: Run notifier
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+        run: python freebie_notifier.py
+
+      - name: Save seen.db
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: seen.db
+          key: seen-db-${{ github.run_id }}
